@@ -16,8 +16,10 @@ public class SettlementResponse {
     private String settlementMonth;
     private String transportCompany;
     private BigDecimal totalCost;
-    private BigDecimal subsidyPerStudent;
-    private BigDecimal subsidyPerKm;
+    private BigDecimal subsidyRatePerStudent;
+    private BigDecimal subsidyRatePerKm;
+    private BigDecimal studentBasedSubsidy;
+    private BigDecimal kmBasedSubsidy;
     private BigDecimal approvedSubsidy;
     private String status;
     private String createdAt;

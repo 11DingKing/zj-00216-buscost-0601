@@ -27,6 +27,9 @@ public class SubsidyService {
     private final MonthlyOperationRepository monthlyOperationRepository;
     private final RouteRepository routeRepository;
 
+    private static final BigDecimal SUBSIDY_RATE_PER_STUDENT = new BigDecimal("8.00");
+    private static final BigDecimal SUBSIDY_RATE_PER_KM = new BigDecimal("3.50");
+
     public List<SubsidyCalcResult> calculateSubsidy(String month) {
         List<MonthlyCost> costs = monthlyCostRepository.findByCostMonth(month);
         List<MonthlyOperation> operations = monthlyOperationRepository.findByOperationMonth(month);
@@ -40,23 +43,35 @@ public class SubsidyService {
             Long routeId = cost.getRoute().getId();
             MonthlyOperation op = opMap.get(routeId);
 
-            BigDecimal subsidyPerStudent = BigDecimal.ZERO;
-            BigDecimal subsidyPerKm = BigDecimal.ZERO;
             Integer studentTrips = 0;
             BigDecimal operatingMileage = BigDecimal.ZERO;
+            BigDecimal totalCost = cost.getTotalCost();
+            BigDecimal costPerStudent = BigDecimal.ZERO;
+            BigDecimal costPerKm = BigDecimal.ZERO;
+            BigDecimal studentBasedSubsidy = BigDecimal.ZERO;
+            BigDecimal kmBasedSubsidy = BigDecimal.ZERO;
+            BigDecimal approvedSubsidy = BigDecimal.ZERO;
 
             if (op != null) {
                 studentTrips = op.getStudentTrips();
                 operatingMileage = op.getOperatingMileage();
 
                 if (studentTrips > 0) {
-                    subsidyPerStudent = cost.getTotalCost()
+                    costPerStudent = totalCost
                             .divide(BigDecimal.valueOf(studentTrips), 2, RoundingMode.HALF_UP);
+                    studentBasedSubsidy = SUBSIDY_RATE_PER_STUDENT
+                            .multiply(BigDecimal.valueOf(studentTrips))
+                            .setScale(2, RoundingMode.HALF_UP);
                 }
                 if (operatingMileage.compareTo(BigDecimal.ZERO) > 0) {
-                    subsidyPerKm = cost.getTotalCost()
+                    costPerKm = totalCost
                             .divide(operatingMileage, 2, RoundingMode.HALF_UP);
+                    kmBasedSubsidy = SUBSIDY_RATE_PER_KM
+                            .multiply(operatingMileage)
+                            .setScale(2, RoundingMode.HALF_UP);
                 }
+
+                approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
             }
 
             results.add(SubsidyCalcResult.builder()
@@ -64,11 +79,16 @@ public class SubsidyService {
                     .routeName(cost.getRoute().getName())
                     .townshipName(cost.getRoute().getTownship().getName())
                     .month(month)
-                    .totalCost(cost.getTotalCost())
+                    .totalCost(totalCost)
                     .studentTrips(studentTrips)
                     .operatingMileage(operatingMileage)
-                    .subsidyPerStudent(subsidyPerStudent)
-                    .subsidyPerKm(subsidyPerKm)
+                    .subsidyRatePerStudent(SUBSIDY_RATE_PER_STUDENT)
+                    .subsidyRatePerKm(SUBSIDY_RATE_PER_KM)
+                    .studentBasedSubsidy(studentBasedSubsidy)
+                    .kmBasedSubsidy(kmBasedSubsidy)
+                    .approvedSubsidy(approvedSubsidy)
+                    .costPerStudent(costPerStudent)
+                    .costPerKm(costPerKm)
                     .build());
         }
 

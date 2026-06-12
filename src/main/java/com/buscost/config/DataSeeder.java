@@ -102,17 +102,22 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSettlements(Route route, List<String> months, Township township) {
+        BigDecimal ratePerStudent = new BigDecimal("8.00");
+        BigDecimal ratePerKm = new BigDecimal("3.50");
+
         for (int i = 0; i < months.size(); i++) {
             MonthlyCost cost = monthlyCostRepository.findByRouteIdAndCostMonth(route.getId(), months.get(i)).orElseThrow();
             MonthlyOperation op = monthlyOperationRepository.findByRouteIdAndOperationMonth(route.getId(), months.get(i)).orElseThrow();
 
             BigDecimal totalCost = cost.getTotalCost();
-            BigDecimal subsidyPerStudent = totalCost.divide(BigDecimal.valueOf(op.getStudentTrips()), 2, java.math.RoundingMode.HALF_UP);
-            BigDecimal subsidyPerKm = totalCost.divide(op.getOperatingMileage(), 2, java.math.RoundingMode.HALF_UP);
 
-            BigDecimal studentBased = new BigDecimal("8.00").multiply(BigDecimal.valueOf(op.getStudentTrips()));
-            BigDecimal kmBased = new BigDecimal("3.50").multiply(op.getOperatingMileage());
-            BigDecimal approvedSubsidy = studentBased.max(kmBased).min(totalCost);
+            BigDecimal studentBasedSubsidy = ratePerStudent
+                    .multiply(BigDecimal.valueOf(op.getStudentTrips()))
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal kmBasedSubsidy = ratePerKm
+                    .multiply(op.getOperatingMileage())
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
 
             SettlementStatus status;
             LocalDateTime confirmedAt = null;
@@ -134,8 +139,10 @@ public class DataSeeder implements CommandLineRunner {
                     .settlementMonth(months.get(i))
                     .transportCompany(route.getTransportCompany())
                     .totalCost(totalCost)
-                    .subsidyPerStudent(subsidyPerStudent)
-                    .subsidyPerKm(subsidyPerKm)
+                    .subsidyRatePerStudent(ratePerStudent)
+                    .subsidyRatePerKm(ratePerKm)
+                    .studentBasedSubsidy(studentBasedSubsidy)
+                    .kmBasedSubsidy(kmBasedSubsidy)
                     .approvedSubsidy(approvedSubsidy)
                     .status(status)
                     .createdAt(LocalDateTime.of(2026, i + 1, 28, 8, 0))

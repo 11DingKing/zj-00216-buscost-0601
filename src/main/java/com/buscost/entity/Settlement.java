@@ -33,10 +33,16 @@ public class Settlement {
     private BigDecimal totalCost;
 
     @Column(nullable = false, precision = 12, scale = 2)
-    private BigDecimal subsidyPerStudent;
+    private BigDecimal subsidyRatePerStudent;
 
     @Column(nullable = false, precision = 12, scale = 2)
-    private BigDecimal subsidyPerKm;
+    private BigDecimal subsidyRatePerKm;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal studentBasedSubsidy;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal kmBasedSubsidy;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal approvedSubsidy;

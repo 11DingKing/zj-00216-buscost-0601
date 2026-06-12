@@ -49,27 +49,24 @@ public class SettlementService {
                 .orElseThrow(() -> new EntityNotFoundException("该专线本月无运营数据"));
 
         BigDecimal totalCost = cost.getTotalCost();
-        BigDecimal subsidyPerStudent = BigDecimal.ZERO;
-        BigDecimal subsidyPerKm = BigDecimal.ZERO;
 
-        if (op.getStudentTrips() > 0) {
-            subsidyPerStudent = totalCost.divide(BigDecimal.valueOf(op.getStudentTrips()), 2, RoundingMode.HALF_UP);
-        }
-        if (op.getOperatingMileage().compareTo(BigDecimal.ZERO) > 0) {
-            subsidyPerKm = totalCost.divide(op.getOperatingMileage(), 2, RoundingMode.HALF_UP);
-        }
-
-        BigDecimal studentBased = SUBSIDY_RATE_PER_STUDENT.multiply(BigDecimal.valueOf(op.getStudentTrips()));
-        BigDecimal kmBased = SUBSIDY_RATE_PER_KM.multiply(op.getOperatingMileage());
-        BigDecimal approvedSubsidy = studentBased.max(kmBased).min(totalCost);
+        BigDecimal studentBasedSubsidy = SUBSIDY_RATE_PER_STUDENT
+                .multiply(BigDecimal.valueOf(op.getStudentTrips()))
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal kmBasedSubsidy = SUBSIDY_RATE_PER_KM
+                .multiply(op.getOperatingMileage())
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
 
         Settlement settlement = Settlement.builder()
                 .route(route)
                 .settlementMonth(month)
                 .transportCompany(route.getTransportCompany())
                 .totalCost(totalCost)
-                .subsidyPerStudent(subsidyPerStudent)
-                .subsidyPerKm(subsidyPerKm)
+                .subsidyRatePerStudent(SUBSIDY_RATE_PER_STUDENT)
+                .subsidyRatePerKm(SUBSIDY_RATE_PER_KM)
+                .studentBasedSubsidy(studentBasedSubsidy)
+                .kmBasedSubsidy(kmBasedSubsidy)
                 .approvedSubsidy(approvedSubsidy)
                 .status(SettlementStatus.PENDING)
                 .createdAt(LocalDateTime.now())
@@ -132,8 +129,10 @@ public class SettlementService {
                 .settlementMonth(s.getSettlementMonth())
                 .transportCompany(s.getTransportCompany())
                 .totalCost(s.getTotalCost())
-                .subsidyPerStudent(s.getSubsidyPerStudent())
-                .subsidyPerKm(s.getSubsidyPerKm())
+                .subsidyRatePerStudent(s.getSubsidyRatePerStudent())
+                .subsidyRatePerKm(s.getSubsidyRatePerKm())
+                .studentBasedSubsidy(s.getStudentBasedSubsidy())
+                .kmBasedSubsidy(s.getKmBasedSubsidy())
                 .approvedSubsidy(s.getApprovedSubsidy())
                 .status(s.getStatus().name())
                 .createdAt(s.getCreatedAt() != null ? s.getCreatedAt().format(fmt) : null)

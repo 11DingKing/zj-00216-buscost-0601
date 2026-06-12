@@ -16,6 +16,11 @@ public class SubsidyCalcResult {
     private BigDecimal totalCost;
     private Integer studentTrips;
     private BigDecimal operatingMileage;
-    private BigDecimal subsidyPerStudent;
-    private BigDecimal subsidyPerKm;
+    private BigDecimal subsidyRatePerStudent;
+    private BigDecimal subsidyRatePerKm;
+    private BigDecimal studentBasedSubsidy;
+    private BigDecimal kmBasedSubsidy;
+    private BigDecimal approvedSubsidy;
+    private BigDecimal costPerStudent;
+    private BigDecimal costPerKm;
 }

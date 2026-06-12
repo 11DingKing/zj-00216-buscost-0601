@@ -23,6 +23,7 @@ public class DataSeeder implements CommandLineRunner {
     private final MonthlyCostRepository monthlyCostRepository;
     private final MonthlyOperationRepository monthlyOperationRepository;
     private final SettlementRepository settlementRepository;
+    private final SubsidyRateVersionRepository subsidyRateVersionRepository;
 
     @Override
     @Transactional
@@ -55,6 +56,15 @@ public class DataSeeder implements CommandLineRunner {
                 .transportCompany("白果城乡客运").operatingDaysPerMonth(18).build());
 
         List<String> months = List.of("2026-01", "2026-02", "2026-03");
+
+        subsidyRateVersionRepository.save(SubsidyRateVersion.builder()
+                .ratePerStudent(new BigDecimal("8.00"))
+                .ratePerKm(new BigDecimal("3.50"))
+                .effectiveFrom("2026-01")
+                .effectiveTo(null)
+                .description("初始补贴标准")
+                .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .build());
 
         seedCostAndOperation(r1, months, new BigDecimal("6800"), new BigDecimal("5200"), new BigDecimal("2600"), new BigDecimal("1800"), new BigDecimal("900"), 1320, new BigDecimal("2860"));
         seedCostAndOperation(r2, months, new BigDecimal("5200"), new BigDecimal("4800"), new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("800"), 1680, new BigDecimal("3520"));
@@ -102,12 +112,14 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSettlements(Route route, List<String> months, Township township) {
-        BigDecimal ratePerStudent = new BigDecimal("8.00");
-        BigDecimal ratePerKm = new BigDecimal("3.50");
-
         for (int i = 0; i < months.size(); i++) {
-            MonthlyCost cost = monthlyCostRepository.findByRouteIdAndCostMonth(route.getId(), months.get(i)).orElseThrow();
-            MonthlyOperation op = monthlyOperationRepository.findByRouteIdAndOperationMonth(route.getId(), months.get(i)).orElseThrow();
+            String month = months.get(i);
+            MonthlyCost cost = monthlyCostRepository.findByRouteIdAndCostMonth(route.getId(), month).orElseThrow();
+            MonthlyOperation op = monthlyOperationRepository.findByRouteIdAndOperationMonth(route.getId(), month).orElseThrow();
+
+            SubsidyRateVersion rateVersion = subsidyRateVersionRepository.findEffectiveVersion(month).orElseThrow();
+            BigDecimal ratePerStudent = rateVersion.getRatePerStudent();
+            BigDecimal ratePerKm = rateVersion.getRatePerKm();
 
             BigDecimal totalCost = cost.getTotalCost();
 
@@ -136,7 +148,7 @@ public class DataSeeder implements CommandLineRunner {
 
             settlementRepository.save(Settlement.builder()
                     .route(route)
-                    .settlementMonth(months.get(i))
+                    .settlementMonth(month)
                     .transportCompany(route.getTransportCompany())
                     .totalCost(totalCost)
                     .subsidyRatePerStudent(ratePerStudent)

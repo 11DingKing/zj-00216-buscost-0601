@@ -5,6 +5,7 @@ import com.buscost.dto.SubsidyCalcResult;
 import com.buscost.entity.MonthlyCost;
 import com.buscost.entity.MonthlyOperation;
 import com.buscost.entity.Route;
+import com.buscost.entity.SubsidyRateVersion;
 import com.buscost.repository.MonthlyCostRepository;
 import com.buscost.repository.MonthlyOperationRepository;
 import com.buscost.repository.RouteRepository;
@@ -26,11 +27,13 @@ public class SubsidyService {
     private final MonthlyCostRepository monthlyCostRepository;
     private final MonthlyOperationRepository monthlyOperationRepository;
     private final RouteRepository routeRepository;
-
-    private static final BigDecimal SUBSIDY_RATE_PER_STUDENT = new BigDecimal("8.00");
-    private static final BigDecimal SUBSIDY_RATE_PER_KM = new BigDecimal("3.50");
+    private final SubsidyRateVersionService rateVersionService;
 
     public List<SubsidyCalcResult> calculateSubsidy(String month) {
+        SubsidyRateVersion rateVersion = rateVersionService.findEffectiveVersionEntity(month);
+        BigDecimal subsidyRatePerStudent = rateVersion.getRatePerStudent();
+        BigDecimal subsidyRatePerKm = rateVersion.getRatePerKm();
+
         List<MonthlyCost> costs = monthlyCostRepository.findByCostMonth(month);
         List<MonthlyOperation> operations = monthlyOperationRepository.findByOperationMonth(month);
 
@@ -59,14 +62,14 @@ public class SubsidyService {
                 if (studentTrips > 0) {
                     costPerStudent = totalCost
                             .divide(BigDecimal.valueOf(studentTrips), 2, RoundingMode.HALF_UP);
-                    studentBasedSubsidy = SUBSIDY_RATE_PER_STUDENT
+                    studentBasedSubsidy = subsidyRatePerStudent
                             .multiply(BigDecimal.valueOf(studentTrips))
                             .setScale(2, RoundingMode.HALF_UP);
                 }
                 if (operatingMileage.compareTo(BigDecimal.ZERO) > 0) {
                     costPerKm = totalCost
                             .divide(operatingMileage, 2, RoundingMode.HALF_UP);
-                    kmBasedSubsidy = SUBSIDY_RATE_PER_KM
+                    kmBasedSubsidy = subsidyRatePerKm
                             .multiply(operatingMileage)
                             .setScale(2, RoundingMode.HALF_UP);
                 }
@@ -82,8 +85,8 @@ public class SubsidyService {
                     .totalCost(totalCost)
                     .studentTrips(studentTrips)
                     .operatingMileage(operatingMileage)
-                    .subsidyRatePerStudent(SUBSIDY_RATE_PER_STUDENT)
-                    .subsidyRatePerKm(SUBSIDY_RATE_PER_KM)
+                    .subsidyRatePerStudent(subsidyRatePerStudent)
+                    .subsidyRatePerKm(subsidyRatePerKm)
                     .studentBasedSubsidy(studentBasedSubsidy)
                     .kmBasedSubsidy(kmBasedSubsidy)
                     .approvedSubsidy(approvedSubsidy)

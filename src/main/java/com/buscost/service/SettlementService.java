@@ -6,6 +6,7 @@ import com.buscost.entity.MonthlyOperation;
 import com.buscost.entity.Route;
 import com.buscost.entity.Settlement;
 import com.buscost.entity.Settlement.SettlementStatus;
+import com.buscost.entity.SubsidyRateVersion;
 import com.buscost.repository.MonthlyCostRepository;
 import com.buscost.repository.MonthlyOperationRepository;
 import com.buscost.repository.RouteRepository;
@@ -30,9 +31,7 @@ public class SettlementService {
     private final MonthlyCostRepository monthlyCostRepository;
     private final MonthlyOperationRepository monthlyOperationRepository;
     private final RouteRepository routeRepository;
-
-    private static final BigDecimal SUBSIDY_RATE_PER_STUDENT = new BigDecimal("8.00");
-    private static final BigDecimal SUBSIDY_RATE_PER_KM = new BigDecimal("3.50");
+    private final SubsidyRateVersionService rateVersionService;
 
     @Transactional
     public SettlementResponse generateSettlement(Long routeId, String month) {
@@ -48,12 +47,16 @@ public class SettlementService {
         MonthlyOperation op = monthlyOperationRepository.findByRouteIdAndOperationMonth(routeId, month)
                 .orElseThrow(() -> new EntityNotFoundException("该专线本月无运营数据"));
 
+        SubsidyRateVersion rateVersion = rateVersionService.findEffectiveVersionEntity(month);
+        BigDecimal subsidyRatePerStudent = rateVersion.getRatePerStudent();
+        BigDecimal subsidyRatePerKm = rateVersion.getRatePerKm();
+
         BigDecimal totalCost = cost.getTotalCost();
 
-        BigDecimal studentBasedSubsidy = SUBSIDY_RATE_PER_STUDENT
+        BigDecimal studentBasedSubsidy = subsidyRatePerStudent
                 .multiply(BigDecimal.valueOf(op.getStudentTrips()))
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal kmBasedSubsidy = SUBSIDY_RATE_PER_KM
+        BigDecimal kmBasedSubsidy = subsidyRatePerKm
                 .multiply(op.getOperatingMileage())
                 .setScale(2, RoundingMode.HALF_UP);
         BigDecimal approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
@@ -63,8 +66,8 @@ public class SettlementService {
                 .settlementMonth(month)
                 .transportCompany(route.getTransportCompany())
                 .totalCost(totalCost)
-                .subsidyRatePerStudent(SUBSIDY_RATE_PER_STUDENT)
-                .subsidyRatePerKm(SUBSIDY_RATE_PER_KM)
+                .subsidyRatePerStudent(subsidyRatePerStudent)
+                .subsidyRatePerKm(subsidyRatePerKm)
                 .studentBasedSubsidy(studentBasedSubsidy)
                 .kmBasedSubsidy(kmBasedSubsidy)
                 .approvedSubsidy(approvedSubsidy)

@@ -6,13 +6,13 @@ import com.buscost.dto.SubsidyRateVersionRequest;
 import com.buscost.dto.SubsidyRateVersionResponse;
 import com.buscost.entity.*;
 import com.buscost.repository.*;
+import com.buscost.util.AmountCalcUtil;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,25 +123,23 @@ public class SubsidyRateVersionService {
                     oldRatePerStudent = existing.getSubsidyRatePerStudent();
                     oldRatePerKm = existing.getSubsidyRatePerKm();
                 } else {
-                    oldStudentBasedSubsidy = oldRatePerStudent
-                            .multiply(BigDecimal.valueOf(op.getStudentTrips()))
-                            .setScale(2, RoundingMode.HALF_UP);
-                    oldKmBasedSubsidy = oldRatePerKm
-                            .multiply(op.getOperatingMileage())
-                            .setScale(2, RoundingMode.HALF_UP);
-                    oldApprovedSubsidy = oldStudentBasedSubsidy.max(oldKmBasedSubsidy).min(totalCost);
+                    AmountCalcUtil.SubsidyCalculation oldCalc = AmountCalcUtil.calcFullSubsidy(
+                            totalCost, op.getStudentTrips(), op.getOperatingMileage(),
+                            oldRatePerStudent, oldRatePerKm);
+                    oldStudentBasedSubsidy = oldCalc.getStudentBasedSubsidy();
+                    oldKmBasedSubsidy = oldCalc.getKmBasedSubsidy();
+                    oldApprovedSubsidy = oldCalc.getApprovedSubsidy();
                 }
 
-                BigDecimal newStudentBasedSubsidy = newVersion.getRatePerStudent()
-                        .multiply(BigDecimal.valueOf(op.getStudentTrips()))
-                        .setScale(2, RoundingMode.HALF_UP);
-                BigDecimal newKmBasedSubsidy = newVersion.getRatePerKm()
-                        .multiply(op.getOperatingMileage())
-                        .setScale(2, RoundingMode.HALF_UP);
-                BigDecimal newApprovedSubsidy = newStudentBasedSubsidy.max(newKmBasedSubsidy).min(totalCost);
+                AmountCalcUtil.SubsidyCalculation newCalc = AmountCalcUtil.calcFullSubsidy(
+                        totalCost, op.getStudentTrips(), op.getOperatingMileage(),
+                        newVersion.getRatePerStudent(), newVersion.getRatePerKm());
+                BigDecimal newStudentBasedSubsidy = newCalc.getStudentBasedSubsidy();
+                BigDecimal newKmBasedSubsidy = newCalc.getKmBasedSubsidy();
+                BigDecimal newApprovedSubsidy = newCalc.getApprovedSubsidy();
 
-                BigDecimal difference = newApprovedSubsidy.subtract(oldApprovedSubsidy)
-                        .setScale(2, RoundingMode.HALF_UP);
+                BigDecimal difference = AmountCalcUtil.roundMoney(
+                        newApprovedSubsidy.subtract(oldApprovedSubsidy));
 
                 SubsidyRecalculation recalc = SubsidyRecalculation.builder()
                         .batchId(batchId)

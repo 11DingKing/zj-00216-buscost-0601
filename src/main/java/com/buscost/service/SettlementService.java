@@ -11,13 +11,13 @@ import com.buscost.repository.MonthlyCostRepository;
 import com.buscost.repository.MonthlyOperationRepository;
 import com.buscost.repository.RouteRepository;
 import com.buscost.repository.SettlementRepository;
+import com.buscost.util.AmountCalcUtil;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -53,13 +53,13 @@ public class SettlementService {
 
         BigDecimal totalCost = cost.getTotalCost();
 
-        BigDecimal studentBasedSubsidy = subsidyRatePerStudent
-                .multiply(BigDecimal.valueOf(op.getStudentTrips()))
-                .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal kmBasedSubsidy = subsidyRatePerKm
-                .multiply(op.getOperatingMileage())
-                .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
+        AmountCalcUtil.SubsidyCalculation calc = AmountCalcUtil.calcFullSubsidy(
+                totalCost, op.getStudentTrips(), op.getOperatingMileage(),
+                subsidyRatePerStudent, subsidyRatePerKm);
+
+        BigDecimal studentBasedSubsidy = calc.getStudentBasedSubsidy();
+        BigDecimal kmBasedSubsidy = calc.getKmBasedSubsidy();
+        BigDecimal approvedSubsidy = calc.getApprovedSubsidy();
 
         Settlement settlement = Settlement.builder()
                 .route(route)

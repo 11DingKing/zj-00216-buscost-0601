@@ -3,6 +3,7 @@ package com.buscost.config;
 import com.buscost.entity.*;
 import com.buscost.entity.Settlement.SettlementStatus;
 import com.buscost.repository.*;
+import com.buscost.util.AmountCalcUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -92,15 +93,15 @@ public class DataSeeder implements CommandLineRunner {
             monthlyCostRepository.save(MonthlyCost.builder()
                     .route(route)
                     .costMonth(month)
-                    .fuelCost(fuelBase.multiply(BigDecimal.valueOf(fluctuation)).setScale(2, java.math.RoundingMode.HALF_UP))
-                    .driverWage(driverBase.multiply(BigDecimal.valueOf(fluctuation)).setScale(2, java.math.RoundingMode.HALF_UP))
-                    .escortWage(escortBase.multiply(BigDecimal.valueOf(fluctuation)).setScale(2, java.math.RoundingMode.HALF_UP))
-                    .maintenanceCost(maintBase.multiply(BigDecimal.valueOf(fluctuation + 0.03 * i)).setScale(2, java.math.RoundingMode.HALF_UP))
-                    .insuranceCost(insBase.setScale(2, java.math.RoundingMode.HALF_UP))
+                    .fuelCost(AmountCalcUtil.multiplyAndRound(fuelBase, BigDecimal.valueOf(fluctuation)))
+                    .driverWage(AmountCalcUtil.multiplyAndRound(driverBase, BigDecimal.valueOf(fluctuation)))
+                    .escortWage(AmountCalcUtil.multiplyAndRound(escortBase, BigDecimal.valueOf(fluctuation)))
+                    .maintenanceCost(AmountCalcUtil.multiplyAndRound(maintBase, BigDecimal.valueOf(fluctuation + 0.03 * i)))
+                    .insuranceCost(AmountCalcUtil.roundMoney(insBase))
                     .build());
 
             int trips = (int) (tripsBase * (0.88 + i * 0.08));
-            BigDecimal mileage = mileageBase.multiply(BigDecimal.valueOf(0.9 + i * 0.07)).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal mileage = AmountCalcUtil.multiplyAndRound(mileageBase, BigDecimal.valueOf(0.9 + i * 0.07));
 
             monthlyOperationRepository.save(MonthlyOperation.builder()
                     .route(route)
@@ -123,13 +124,12 @@ public class DataSeeder implements CommandLineRunner {
 
             BigDecimal totalCost = cost.getTotalCost();
 
-            BigDecimal studentBasedSubsidy = ratePerStudent
-                    .multiply(BigDecimal.valueOf(op.getStudentTrips()))
-                    .setScale(2, java.math.RoundingMode.HALF_UP);
-            BigDecimal kmBasedSubsidy = ratePerKm
-                    .multiply(op.getOperatingMileage())
-                    .setScale(2, java.math.RoundingMode.HALF_UP);
-            BigDecimal approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
+            AmountCalcUtil.SubsidyCalculation calc = AmountCalcUtil.calcFullSubsidy(
+                    totalCost, op.getStudentTrips(), op.getOperatingMileage(),
+                    ratePerStudent, ratePerKm);
+            BigDecimal studentBasedSubsidy = calc.getStudentBasedSubsidy();
+            BigDecimal kmBasedSubsidy = calc.getKmBasedSubsidy();
+            BigDecimal approvedSubsidy = calc.getApprovedSubsidy();
 
             SettlementStatus status;
             LocalDateTime confirmedAt = null;

@@ -1,5 +1,6 @@
 package com.buscost.entity;
 
+import com.buscost.util.AmountCalcUtil;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -42,6 +43,6 @@ public class MonthlyCost {
 
     @Transient
     public BigDecimal getTotalCost() {
-        return fuelCost.add(driverWage).add(escortWage).add(maintenanceCost).add(insuranceCost);
+        return AmountCalcUtil.calcTotalCost(fuelCost, driverWage, escortWage, maintenanceCost, insuranceCost);
     }
 }

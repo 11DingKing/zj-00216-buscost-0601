@@ -8,11 +8,11 @@ import com.buscost.repository.MonthlyOperationRepository;
 import com.buscost.repository.RouteRepository;
 import com.buscost.repository.SettlementRepository;
 import com.buscost.repository.TownshipRepository;
+import com.buscost.util.AmountCalcUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,9 +39,8 @@ public class TownshipService {
         for (Township township : townships) {
             List<Settlement> ts = settlementsByTownship.getOrDefault(township.getId(), List.of());
 
-            BigDecimal totalSubsidy = ts.stream()
-                    .map(Settlement::getApprovedSubsidy)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalSubsidy = AmountCalcUtil.sumAmounts(
+                    ts.stream().map(Settlement::getApprovedSubsidy).toList());
 
             int routeCount = (int) ts.stream()
                     .map(s -> s.getRoute().getId())
@@ -59,9 +58,7 @@ public class TownshipService {
                         .sum();
             }
 
-            BigDecimal avgSubsidyPerStudent = totalStudentTrips > 0
-                    ? totalSubsidy.divide(BigDecimal.valueOf(totalStudentTrips), 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            BigDecimal avgSubsidyPerStudent = AmountCalcUtil.divideAndRound(totalSubsidy, totalStudentTrips);
 
             summaries.add(TownshipSubsidySummary.builder()
                     .townshipId(township.getId())
@@ -88,9 +85,8 @@ public class TownshipService {
         for (Township township : townships) {
             List<Settlement> ts = settlementsByTownship.getOrDefault(township.getId(), List.of());
 
-            BigDecimal totalSubsidy = ts.stream()
-                    .map(Settlement::getApprovedSubsidy)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalSubsidy = AmountCalcUtil.sumAmounts(
+                    ts.stream().map(Settlement::getApprovedSubsidy).toList());
 
             int routeCount = (int) ts.stream()
                     .map(s -> s.getRoute().getId())
@@ -109,9 +105,7 @@ public class TownshipService {
                         .sum();
             }
 
-            BigDecimal avgSubsidyPerStudent = totalStudentTrips > 0
-                    ? totalSubsidy.divide(BigDecimal.valueOf(totalStudentTrips), 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            BigDecimal avgSubsidyPerStudent = AmountCalcUtil.divideAndRound(totalSubsidy, totalStudentTrips);
 
             summaries.add(TownshipSubsidySummary.builder()
                     .townshipId(township.getId())

@@ -9,11 +9,11 @@ import com.buscost.entity.SubsidyRateVersion;
 import com.buscost.repository.MonthlyCostRepository;
 import com.buscost.repository.MonthlyOperationRepository;
 import com.buscost.repository.RouteRepository;
+import com.buscost.util.AmountCalcUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -59,22 +59,15 @@ public class SubsidyService {
                 studentTrips = op.getStudentTrips();
                 operatingMileage = op.getOperatingMileage();
 
-                if (studentTrips > 0) {
-                    costPerStudent = totalCost
-                            .divide(BigDecimal.valueOf(studentTrips), 2, RoundingMode.HALF_UP);
-                    studentBasedSubsidy = subsidyRatePerStudent
-                            .multiply(BigDecimal.valueOf(studentTrips))
-                            .setScale(2, RoundingMode.HALF_UP);
-                }
-                if (operatingMileage.compareTo(BigDecimal.ZERO) > 0) {
-                    costPerKm = totalCost
-                            .divide(operatingMileage, 2, RoundingMode.HALF_UP);
-                    kmBasedSubsidy = subsidyRatePerKm
-                            .multiply(operatingMileage)
-                            .setScale(2, RoundingMode.HALF_UP);
-                }
+                AmountCalcUtil.SubsidyCalculation calc = AmountCalcUtil.calcFullSubsidy(
+                        totalCost, studentTrips, operatingMileage,
+                        subsidyRatePerStudent, subsidyRatePerKm);
 
-                approvedSubsidy = studentBasedSubsidy.max(kmBasedSubsidy).min(totalCost);
+                costPerStudent = calc.getCostPerStudent();
+                costPerKm = calc.getCostPerKm();
+                studentBasedSubsidy = calc.getStudentBasedSubsidy();
+                kmBasedSubsidy = calc.getKmBasedSubsidy();
+                approvedSubsidy = calc.getApprovedSubsidy();
             }
 
             results.add(SubsidyCalcResult.builder()
@@ -114,25 +107,19 @@ public class SubsidyService {
             List<MonthlyCost> routeCosts = costsByRoute.getOrDefault(route.getId(), List.of());
             List<MonthlyOperation> routeOps = opsByRoute.getOrDefault(route.getId(), List.of());
 
-            BigDecimal totalCost = routeCosts.stream()
-                    .map(MonthlyCost::getTotalCost)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalCost = AmountCalcUtil.sumAmounts(
+                    routeCosts.stream().map(MonthlyCost::getTotalCost).toList());
 
             int totalStudentTrips = routeOps.stream()
                     .mapToInt(MonthlyOperation::getStudentTrips)
                     .sum();
 
-            BigDecimal totalMileage = routeOps.stream()
-                    .map(MonthlyOperation::getOperatingMileage)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalMileage = AmountCalcUtil.sumAmounts(
+                    routeOps.stream().map(MonthlyOperation::getOperatingMileage).toList());
 
-            BigDecimal avgCostPerStudent = totalStudentTrips > 0
-                    ? totalCost.divide(BigDecimal.valueOf(totalStudentTrips), 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            BigDecimal avgCostPerStudent = AmountCalcUtil.divideAndRound(totalCost, totalStudentTrips);
 
-            BigDecimal avgCostPerKm = totalMileage.compareTo(BigDecimal.ZERO) > 0
-                    ? totalCost.divide(totalMileage, 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
+            BigDecimal avgCostPerKm = AmountCalcUtil.divideAndRound(totalCost, totalMileage);
 
             comparisons.add(RouteComparison.builder()
                     .routeId(route.getId())
